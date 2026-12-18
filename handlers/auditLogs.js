@@ -29,8 +29,23 @@ async function sendLog(guild, title, description, color, fields = [], thumbnail 
         const settings = security.getSettings(guild.id);
         if (!settings.logChannel) return;
 
-        const channel = guild.channels.cache.get(settings.logChannel);
-        if (!channel || !channel.isTextBased()) return;
+        let channel = guild.channels.cache.get(settings.logChannel);
+        if (!channel) {
+            channel = await guild.channels.fetch(settings.logChannel).catch(error => {
+                console.error('[IRONSHIELD AUDIT] No se pudo obtener el canal configurado:', error.code || error.message);
+                return null;
+            });
+        }
+        if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+            console.error('[IRONSHIELD AUDIT] El canal de registros no existe o no admite mensajes:', settings.logChannel);
+            return;
+        }
+
+        const permissions = channel.permissionsFor(guild.members.me);
+        if (!permissions?.has('ViewChannel') || !permissions?.has('SendMessages') || !permissions?.has('EmbedLinks')) {
+            console.error('[IRONSHIELD AUDIT] Faltan permisos en el canal de registros: Ver canal, Enviar mensajes y Enlaces de inserción.');
+            return;
+        }
 
         const embed = new EmbedBuilder()
             .setColor(color)
@@ -56,19 +71,17 @@ async function sendLog(guild, title, description, color, fields = [], thumbnail 
 
 async function findExecutor(guild, type, targetId) {
     try {
-        const logs = await guild.fetchAuditLogs({
-            type,
-            limit: 8
-        });
+        if (!guild.available) return null;
+        const me = guild.members.me;
+        if (!me?.permissions.has('ViewAuditLog')) return null;
 
+        const logs = await guild.fetchAuditLogs({ type, limit: 8 });
         const now = Date.now();
 
         return logs.entries.find(entry => {
-            const targetMatches = !targetId ||
-                entry.target?.id === targetId;
-
-            return targetMatches &&
-                now - entry.createdTimestamp < 15000;
+            const targetMatches = !targetId || entry.target?.id === targetId;
+            const recent = now - entry.createdTimestamp < 15000;
+            return targetMatches && recent;
         }) || null;
     } catch (error) {
         console.error('[AUDIT FETCH ERROR]', error);
