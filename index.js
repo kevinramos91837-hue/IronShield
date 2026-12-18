@@ -181,6 +181,56 @@ if (requiredPermission && !message.member.permissions.has(requiredPermission)) {
     }
 });
 
+// Bienvenida automática cuando IRONSHIELD es agregado a un servidor
+client.on('guildCreate', async guild => {
+    try {
+        const candidates = [];
+        if (guild.systemChannel) candidates.push(guild.systemChannel);
+        const general = guild.channels.cache
+            .filter(channel => channel.type === 0 && channel.viewable && channel.isSendable())
+            .sort((a, b) => a.position - b.position);
+        for (const channel of general.values()) {
+            if (!candidates.some(item => item.id === channel.id)) candidates.push(channel);
+        }
+
+        const welcomeChannel = candidates.find(channel => {
+            const permissions = channel.permissionsFor(guild.members.me);
+            return permissions?.has(PermissionFlagsBits.ViewChannel) &&
+                permissions?.has(PermissionFlagsBits.SendMessages) &&
+                permissions?.has(PermissionFlagsBits.EmbedLinks);
+        });
+
+        if (!welcomeChannel) {
+            console.warn('[WELCOME] No encontré un canal donde pueda enviar el mensaje en ' + guild.name);
+            return;
+        }
+
+        const { EmbedBuilder } = require('discord.js');
+        const welcome = new EmbedBuilder()
+            .setColor(0x5865F2)
+            .setTitle('¡Gracias por traerme a este hermoso servidor!')
+            .setDescription([
+                'Soy **IRONSHIELD**, un bot de administración, moderación y seguridad para Discord.',
+                '',
+                'Puedo ayudarte a moderar el servidor, gestionar usuarios, proteger los chats y registrar eventos importantes.',
+                '',
+                '**Para comenzar:**',
+                '• Usá `fem help` para ver los comandos y cómo utilizarlos.',
+                '• Usá `fem botinfo` para conocer más sobre mí, mi información y mis enlaces legales.',
+                '',
+                '¡Gracias por confiar en IRONSHIELD!'
+            ].join('\\n'))
+            .setThumbnail(client.user.displayAvatarURL())
+            .setFooter({ text: 'IRONSHIELD • Security System' })
+            .setTimestamp();
+
+        await welcomeChannel.send({ embeds: [welcome], allowedMentions: { parse: [] } });
+        console.log('[WELCOME] Mensaje de bienvenida enviado a ' + guild.name + ' en #' + welcomeChannel.name);
+    } catch (error) {
+        console.error('[WELCOME ERROR]', error);
+    }
+});
+
 // Sistema de entradas de miembros
 client.on('guildMemberAdd', async member => {
     try {
