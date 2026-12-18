@@ -98,6 +98,16 @@ module.exports = [
                     name: 'Tiempo activo',
                     value: `${days}d ${hours}h ${minutes}m ${seconds}s`,
                     inline: false
+                },
+                {
+                    name: 'Términos y condiciones',
+                    value: '[Consultar términos de servicio](https://kevinramos91837-hue.github.io/IronShield/)',
+                    inline: true
+                },
+                {
+                    name: 'Política de privacidad',
+                    value: '[Consultar política de privacidad](https://kevinramos91837-hue.github.io/IronShield/privacy.html)',
+                    inline: true
                 }
             )
             .setTimestamp();
