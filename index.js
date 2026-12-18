@@ -190,6 +190,15 @@ client.on('guildMemberAdd', async member => {
     }
 });
 
+// Detección de acciones administrativas sensibles para anti-nuke
+client.on('guildAuditLogEntryCreate', async (entry, guild) => {
+    try {
+        await security.onAuditLogEntry(entry, guild);
+    } catch (error) {
+        console.error('[ANTI-NUKE AUDIT ERROR]', error);
+    }
+});
+
 // Detección de cambios manuales del rol de mute
 client.on('guildMemberUpdate', async (oldMember, newMember) => {
     try {
