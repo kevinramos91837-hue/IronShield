@@ -219,7 +219,7 @@ client.on('guildCreate', async guild => {
                 '• Usá `fem botinfo` para conocer más sobre mí, mi información y mis enlaces legales.',
                 '',
                 '¡Gracias por confiar en IRONSHIELD!'
-            ].join('\\n'))
+            ].join('\n'))
             .setThumbnail(client.user.displayAvatarURL())
             .setFooter({ text: 'IRONSHIELD • Security System' })
             .setTimestamp();
