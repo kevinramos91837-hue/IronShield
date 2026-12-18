@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const {
     EmbedBuilder,
-    PermissionFlagsBits
+    PermissionFlagsBits,
+    AuditLogEvent
 } = require('discord.js');
 
 const FILE = path.join(__dirname, '../database/security.json');
@@ -37,6 +38,10 @@ function getSettings(guildId) {
             antilink: false,
             antiraid: false,
             antibot: false,
+            antimention: false,
+            antinuke: false,
+            whitelist: [],
+            reportChannel: null,
             raidThreshold: 8,
             raidWindow: 10000,
             logChannel: null
@@ -59,6 +64,14 @@ function isStaff(member) {
     return member.permissions.has(PermissionFlagsBits.Administrator) ||
         member.permissions.has(PermissionFlagsBits.ManageMessages) ||
         member.permissions.has(PermissionFlagsBits.ModerateMembers);
+}
+
+function isWhitelisted(member, settings) {
+    if (!member || !settings.whitelist) return false;
+    return settings.whitelist.some(item =>
+        item.type === 'user' && item.id === member.id ||
+        item.type === 'role' && member.roles.cache.has(item.id)
+    );
 }
 
 function canSendLinks(member) {
@@ -145,6 +158,18 @@ async function onMessage(message) {
         return;
     }
 
+    // ANTI-MENTION
+    if (settings.antimention && !isStaff(message.member) && !isWhitelisted(message.member, settings)) {
+        const mentionCount = message.mentions.users.size + message.mentions.roles.size;
+        if (mentionCount >= 5) {
+            await message.delete().catch(() => {});
+            await notify(message.guild, 'Exceso de menciones bloqueado',
+                '**Usuario:** ' + message.author.tag + '\\n**Canal:** ' + message.channel + '\\n**Menciones detectadas:** ' + mentionCount,
+                0xED4245);
+            return;
+        }
+    }
+
     // ANTI-SPAM
     if (settings.antispam) {
         const key = `${message.guild.id}:${message.author.id}`;
@@ -174,6 +199,30 @@ async function onMessage(message) {
             );
         }
     }
+}
+
+async function onAuditLogEntry(entry, guild) {
+    const settings = getSettings(guild.id);
+    if (!settings.antinuke || !entry.executorId) return;
+
+    const destructiveActions = [
+        AuditLogEvent.ChannelDelete,
+        AuditLogEvent.RoleDelete,
+        AuditLogEvent.GuildUpdate,
+        AuditLogEvent.MemberBanAdd,
+        AuditLogEvent.BotAdd,
+        AuditLogEvent.WebhookCreate,
+        AuditLogEvent.WebhookDelete,
+        AuditLogEvent.IntegrationDelete
+    ];
+    if (!destructiveActions.includes(entry.action)) return;
+
+    const executor = await guild.members.fetch(entry.executorId).catch(() => null);
+    if (!executor || executor.id === guild.ownerId || isWhitelisted(executor, settings)) return;
+
+    await notify(guild, 'ALERTA ANTI-NUKE',
+        '**Acción detectada:** ' + entry.action + '\\n**Responsable:** ' + executor.user.tag + '\\n**ID:** ' + executor.id + '\\nSe detectó una acción administrativa sensible. Revisá el registro de auditoría.',
+        0xED4245);
 }
 
 async function onMemberAdd(member) {
@@ -223,6 +272,7 @@ module.exports = {
     load,
     saveGuildSettings,
     onMessage,
-    onMemberAdd
+    onMemberAdd,
+    onAuditLogEntry
 };
 
