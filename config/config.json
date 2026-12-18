@@ -1,0 +1,6 @@
+{
+  "prefix": "fem",
+  "language": "es",
+  "defaultLanguage": "es",
+  "supportedLanguages": ["es", "en"]
+}
